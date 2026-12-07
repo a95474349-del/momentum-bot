@@ -1,0 +1,45 @@
+//@version=5
+indicator("Fusión: Squeeze Momentum + Volume Spike + Breakout", overlay=false)
+
+bbLen   = input.int(20, "BB Length")
+bbMult  = input.float(2.0, "BB Mult")
+kcLen   = input.int(20, "KC Length")
+kcMult  = input.float(1.5, "KC Mult")
+volLen  = input.int(20, "Vol MA")
+volMult = input.float(2.0, "Spike x")
+lb      = input.int(20, "Breakout lookback")
+
+// ── Squeeze (BB dentro de KC = compresión) ──
+basis   = ta.sma(close, bbLen)
+dev     = bbMult * ta.stdev(close, bbLen)
+kcMid   = ta.sma(close, kcLen)
+kcRange = ta.sma(ta.tr, kcLen) * kcMult
+sqzOn   = basis - dev > kcMid - kcRange and basis + dev < kcMid + kcRange
+sqzOff  = basis - dev < kcMid - kcRange and basis + dev > kcMid + kcRange
+noSqz   = not sqzOn and not sqzOff
+release = sqzOn[1] and not sqzOn
+
+// ── Momentum (regresión lineal de la desviación) ──
+val = ta.linreg(close - math.avg(math.avg(ta.highest(high, kcLen), ta.lowest(low, kcLen)), ta.sma(close, kcLen)), kcLen, 0)
+barCol = val > 0 ? (val > val[1] ? color.lime : color.green) : (val < val[1] ? color.red : color.maroon)
+plot(val, "Momentum", barCol, style=plot.style_histogram, linewidth=4)
+plot(0, "Squeeze", noSqz ? color.blue : sqzOn ? color.black : color.gray, style=plot.style_cross, linewidth=2)
+
+// ── Volumen ──
+volRatio = volume / ta.sma(volume, volLen)
+volSpike = volRatio > volMult
+plot(volRatio, "Vol ratio", volSpike ? color.orange : color.gray, style=plot.style_columns)
+
+// ── Breakouts ──
+brkUp = high > ta.highest(high, lb)[1] and close > ta.highest(high, lb)[1]
+brkDn = low < ta.lowest(low, lb)[1] and close < ta.lowest(low, lb)[1]
+
+// ── Score de fusión ──
+bullScore = (brkUp ? 2 : 0) + (volSpike and close > open ? 2 : 0) + (release and val > 0 ? 2 : 0) + (val > 0 and val > val[1] ? 1 : 0)
+bearScore = (brkDn ? 2 : 0) + (volSpike and close < open ? 2 : 0) + (release and val < 0 ? 2 : 0) + (val < 0 and val < val[1] ? 1 : 0)
+
+plotshape(bullScore >= 4, "Fusión ALCISTA", shape.triangleup, location.bottom, color.lime, size=size.small)
+plotshape(bearScore >= 4, "Fusión BAJISTA", shape.triangledown, location.top, color.red, size=size.small)
+
+alertcondition(bullScore >= 4, "Fusión ALCISTA", "Score alcista fusionado >= 4")
+alertcondition(bearScore >= 4, "Fusión BAJISTA", "Score bajista fusionado >= 4")
