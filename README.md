@@ -14,3 +14,10 @@
 
 ## Aviso
 Código sin probar en producción. Haz backtest y prueba en modo simulado antes de usar dinero real. No es asesoramiento financiero.
+
+## Scanner de todas las criptos
+scanner.py revisa todos los pares USDT de Binance con volumen 24h mínimo (MIN_VOL_USD), calcula el mismo score que el bot y envía a Telegram los TOP_N más fuertes en cada ciclo.
+
+En Railway crea un segundo servicio desde el mismo repo con el comando de inicio: `python scanner.py`.
+
+Aviso: el scanner no ofrece garantías; sirve para filtrar candidatos que luego revisas tú.
